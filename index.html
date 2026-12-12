@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>中途 企業データベース｜OVERDOOR</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f4f7f8;
+ font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",-apple-system,"Segoe UI",Meiryo,sans-serif;color:#253F48}
+.box{background:#fff;border:1px solid #dfe7ea;border-radius:14px;padding:28px 26px;width:min(380px,92vw);
+ box-shadow:0 6px 24px rgba(37,63,72,.08);text-align:center}
+.mk{position:relative;width:34px;height:34px;margin:0 auto 12px}
+.mk i{position:absolute;border-radius:8px;display:block}
+.mk i:nth-child(1){left:0;top:5px;width:24px;height:24px;background:#38A4BB}
+.mk i:nth-child(2){right:0;top:0;width:20px;height:20px;background:#E0D224}
+h1{font-size:16px;margin:0 0 4px}
+p.s{font-size:12px;color:#4d6a74;margin:0 0 18px}
+input{width:100%;padding:11px 13px;border:1px solid #dfe7ea;border-radius:9px;font-size:15px;box-sizing:border-box;
+ background:#fbfdfd;color:#253F48;font-family:inherit}
+input:focus{outline:2px solid rgba(56,164,187,.35);border-color:#38A4BB}
+button{width:100%;margin-top:11px;padding:11px;border:0;border-radius:9px;background:#38A4BB;color:#fff;
+ font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
+button:disabled{background:#9ed2de;cursor:default}
+.msg{font-size:12.5px;color:#c2543f;margin-top:11px;min-height:18px}
+.note{font-size:11px;color:#8aa2ab;margin-top:16px;line-height:1.6}
+</style></head><body>
+<div class="box">
+  <div class="mk"><i></i><i></i></div>
+  <h1>中途 企業データベース</h1>
+  <p class="s">OVERDOOR 社内用</p>
+  <form id="f"><input id="p" type="password" placeholder="パスワード" autocomplete="current-password" autofocus>
+  <button id="b" type="submit">開く</button></form>
+  <div class="msg" id="m"></div>
+  <div class="note">社内限定のページです。URLとパスワードを社外に共有しないでください。</div>
+</div>
+<script>
+(function(){
+const $=i=>document.getElementById(i);
+const hex=h=>new Uint8Array(h.match(/../g).map(x=>parseInt(x,16)));
+$('f').onsubmit=async e=>{
+  e.preventDefault();
+  const pw=$('p').value; if(!pw) return;
+  $('b').disabled=true; $('b').textContent='復号中…'; $('m').textContent='';
+  try{
+    const meta=await (await fetch('meta.json?cb='+Date.now(),{cache:'no-store'})).json();
+    const buf=await (await fetch('data.bin?k='+meta.iv.slice(0,10))).arrayBuffer();
+    const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+    const key=await crypto.subtle.deriveKey(
+      {name:'PBKDF2',salt:hex(meta.salt),iterations:meta.iter,hash:'SHA-256'},
+      base,{name:'AES-GCM',length:256},false,['decrypt']);
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:hex(meta.iv)},key,buf);
+    const html=new TextDecoder().decode(plain);
+    document.open(); document.write(html); document.close();
+  }catch(err){
+    $('m').textContent='パスワードが違うか、データを読み込めませんでした。';
+    $('b').disabled=false; $('b').textContent='開く'; $('p').select();
+  }
+};
+})();
+</script></body></html>
